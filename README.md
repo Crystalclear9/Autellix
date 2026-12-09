@@ -1,61 +1,68 @@
 # Autellix
 
-对论文 [Autellix: An Efficient Serving Engine for LLM Agents as General Programs（arXiv:2502.13965v1）](https://arxiv.org/abs/2502.13965v1) 的**复现尝试**。
+这是对 Autellix 论文的独立代码复现尝试。仓库实现了 PLAS/ATLAS 程序感知调度、
+多步调度窗口和 KV 缓存换入换出，并接入 vLLM 与 SGLang。[Autellix 论文（arXiv:2502.13965v1）](https://arxiv.org/abs/2502.13965v1)
 
-本项目实现程序感知调度、PLAS/ATLAS、KV 交换、多步调度与预备请求，并接入 vLLM 和 SGLang 推理后端。
+## 目录结构
 
-## 文档
+```text
+Autellix/
+├── autellix/            Python 包
+│   ├── runtime/         真实推理、HTTP 服务、客户端和性能回放
+│   ├── core/            CPU 调度模拟器
+│   ├── frontend/        模拟器接口
+│   └── experiments/    模拟数据、负载和实验工具
+├── integrations/        vLLM 与 SGLang 的执行器适配
+├── scripts/             环境安装、回放、分析和验证入口
+├── requirements/        两套后端的依赖锁文件
+├── examples/            Python 调用、工作负载和回放计划示例
+├── tests/               CPU、HTTP、GPU 回归测试及夹具
+├── cuda/                KV 传输微基准
+├── docs/                使用指南、配置、架构和运维说明
+│   ├── experiments/    论文复现实验和历史部署记录
+│   └── results/        实验文档引用的结果、计划和图
+├── outputs/             本机运行产物和实验归档，按需生成
+└── pyproject.toml       包定义和命令行入口
+```
 
-详细使用与开发说明从 [文档导航](docs/README.md) 开始：
+## 使用方法
 
-| 需要做什么 | 文档 |
-| --- | --- |
-| 安装、启动、第一次调用 | [安装与首次使用](docs/getting-started.md) |
-| 接入程序、HTTP、流式响应和取消 | [接口说明](docs/api.md) |
-| 调整策略、窗口、显存和副本 | [配置参考](docs/configuration.md) |
-| 理解论文机制和代码职责 | [架构与论文方法](docs/architecture.md) |
-| 修改代码、升级后端、验证回归 | [开发与验证](docs/development.md) |
-| 构建程序 DAG、回放论文实验 | [工作负载与指标](docs/workloads.md)、[vLLM 回放](integrations/vllm/README.md#论文实验回放) |
-| 排查故障、管理状态和输出 | [运行维护与排错](docs/operations.md) |
+在仓库根目录执行下列命令。
 
-后端专项说明：[vLLM](integrations/vllm/README.md)、[SGLang](integrations/sglang/README.md)；传输微基准：[KV benchmark](cuda/README.md)。
+### 运行 CPU 模拟
 
-## 实验入口
+使用 Python 3.10 或更新版本运行论文图 2 的工作负载，对比三种模拟调度策略。
 
-- H20 的原生 SGLang、vLLM-opt 和 Autellix 在 8B、14B、70B 上的吞吐、程序级延迟及检查点。[H20 配对实验](docs/h20-reproduction.md#h20-三种模型与四种工作负载)
-- 完整 ShareGPT、BFCL、LATS、Mixed 的输入制作、负载曲线和论文机制核对。 [工作负载复现](docs/paper-workload-experiment.md) · [论文核对](docs/autellix-paper-audit.md)
-- P40 的功能验证、32B 三卡流水线和三副本路由。 [P40 验收](docs/p40-validation-20261115.md) · [三卡实验](docs/three-gpu-experiment.md) · [服务器目录](docs/server-layout.md)
+```bash
+python -m autellix.cli compare --workload figure2 --policies fcfs,mlfq,plas
+```
 
-## 快速开始
+### 启动真实推理
 
-真实推理需 Linux/Ubuntu WSL、NVIDIA GPU 和独立 Python 3.10 环境。先安装 `uv`，在仓库根目录执行：
+在具有 NVIDIA GPU 的 Linux 或 Ubuntu WSL 环境中安装 `uv` 后执行。下面以 vLLM 和
+一个小型聊天模型验证服务。SGLang 的安装参数和启动命令见安装文档。[安装与首次使用](docs/getting-started.md)
 
 ```bash
 bash scripts/setup_backend.sh vllm
 source ~/autellix-envs/vllm/bin/activate
 
 autellix-serve --backend vllm --model HuggingFaceTB/SmolLM2-135M-Instruct \
-  --policy atlas --devices 0 \
+  --policy atlas --devices 0 --state-dir outputs/serve/vllm \
   --engine-args '{"max_model_len":512,"max_num_seqs":4,"gpu_memory_utilization":0.35,"swap_space":0.25}'
 ```
 
-这是小模型功能验证配置，较大模型需要调整资源。SGLang 使用另一套独立依赖环境。安装前置条件和 SGLang 命令见[安装文档](docs/getting-started.md)。
+服务启动后，在另一个终端发出一次聊天请求。
 
-```python
-from autellix.runtime import InferenceClient
-
-with InferenceClient("http://127.0.0.1:8000") as client:
-    result = client.chat(
-        [{"role": "user", "content": "What is the capital of France?"}],
-        temperature=0, max_tokens=32,
-    )
-    print(result["choices"][0]["message"]["content"])
+```bash
+curl -fsS http://127.0.0.1:8000/v1/chat/completions \
+  -H 'Content-Type: application/json' \
+  -d '{"messages":[{"role":"user","content":"Explain program-aware scheduling."}],"max_tokens":32}'
 ```
 
-## 实现与运行
+### 回放实验
 
-真实推理使用 `autellix.runtime`；`autellix.core`、`autellix.frontend`、`autellix.cli` 和旧的 `AutellixClient` / `AsyncMultiLLMEngine` 用于 CPU 离散时间模拟。
+`autellix-benchmark` 回放 JSON 或 JSONL 工作负载，`scripts/run_sglang_matrix.py`
+按计划对比原生 vLLM 或 SGLang 与接入 Autellix 后的表现。了解数据准备、续跑和指标计算可从工作负载指南开始。
+[工作负载与指标](docs/workloads.md) · [H20 实验](docs/experiments/h20-reproduction.md)
 
-当前默认在线 ATLAS、8 步窗口、1 个预备请求，另有 PLAS、MLFQ、FCFS。`paper` 模式使用多步调度窗口，`compat` 保留旧后端包装路径。SGLang 是项目增加的后端适配。
-
-GPU 验证涵盖真实生成、抢占恢复、预备请求、HTTP、流式输出和程序状态。具体硬件、模型、实测结果与后续工作见[实验报告](docs/autellix-paper-audit.md)。
+接口、参数、开发验证和运行文件清理见文档导航。[文档导航](docs/README.md)

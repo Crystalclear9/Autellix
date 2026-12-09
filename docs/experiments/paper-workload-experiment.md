@@ -4,6 +4,7 @@
 使用完整程序、Poisson 到达和程序级 token 延迟，比较现有 PLAS/ATLAS 与原生
 SGLang 调度。ShareGPT 在旧实例的三张 P40 上完成；BFCL、LATS 和 Mixed
 在迁移后的两张 P40 上继续。每个配对点的两种策略使用同一张物理卡。
+使用已有的数据重新回放时，按工作负载指南准备文件并选择对应后端。[工作负载与指标](../workloads.md)
 
 ## 数据与工作流
 
@@ -61,7 +62,7 @@ ShareGPT 固定参考对话历史；BFCL/LATS 固定实际采集的输入、输�
 ## 当前源码核对
 
 本轮核对全部 125 个 Python/启动脚本，服务器与本地源码 SHA256 全部一致，见
-[源码清单](results/p40-current-source-inventory.json)。本地 149 项回归中 141 项通过、
+[源码清单](../results/p40-current-source-inventory.json)。本地 149 项回归中 141 项通过、
 8 项按运行条件跳过。服务器此前完成 148 项回归，141 项通过、7 项跳过，随后通过了
 更新后的配对汇总测试。
 
@@ -164,7 +165,7 @@ BFCL 首次原生回放在约 4.5 小时后遇到 MLP 临时张量显存溢出�
 16,000 token、4096 hidden、14336 intermediate，512-token 分块将临时峰值从
 1,845,624,832 降到 190,840,832 字节；最大绝对差 0.0078125，通过 FP16 数值比较。
 检查代码为 `scripts/check_mlp_chunks_gpu.py`，结果见
-[MLP 分块检查](results/p40-mlp-chunks-20261117.json)。失败日志与原计划保存在
+[MLP 分块检查](../results/p40-mlp-chunks-20261117.json)。失败日志与原计划保存在
 `paper-suite/pre-bfcl-mlp-oom/`，BFCL 两种策略均使用分块后从头运行。
 
 BFCL 原计划的最低到达率 0.02/s 已积压：48 个程序在 2922.9 秒内到达，
@@ -183,7 +184,7 @@ BFCL 原计划的最低到达率 0.02/s 已积压：48 个程序在 2922.9 秒�
 预算，并启用 `autellix_host_kv_recompute`。预算满时保持程序优先级和生成历史，
 重新接纳时复用 radix 前缀并重算缺失 KV。P40 上用小预算实际触发 K=0 与 K=1 两种
 配置各 15 次重算，两组恢复文本均与连续生成相同，会话均回收。
-[主机 KV 预算检查](results/p40-host-kv-overflow-20261118.json)
+[主机 KV 预算检查](../results/p40-host-kv-overflow-20261118.json)
 
 2026-11-17，ShareGPT 单卡与三卡实验全部完成：16 次策略运行、9 个配对比较。
 BFCL/LATS 首次采集在模型加载前因默认 K=1 与原生模式冲突退出，采集器现已显式
@@ -196,7 +197,7 @@ BFCL/LATS 首次采集在模型加载前因默认 K=1 与原生模式冲突退�
 ## 已完成的 ShareGPT 结果
 
 变化相对原生 SGLang；响应与秒/token 越低越好，吞吐越高越好。
-逐程序结果、配对检查与分位数见[机器可读汇总](results/paper-sharegpt-summary.json)。
+逐程序结果、配对检查与分位数见[机器可读汇总](../results/paper-sharegpt-summary.json)。
 
 | 实验 | 平均程序响应变化 | 平均秒/token 变化 | 输出吞吐变化 |
 | --- | ---: | ---: | ---: |
@@ -210,7 +211,7 @@ BFCL/LATS 首次采集在模型加载前因默认 K=1 与原生模式冲突退�
 | 同一 8 程序，B=8、PLAS | +3.77% | +4.43% | −2.31% |
 | 三卡共享 8B，48 程序，0.048/s | −3.02% | −14.56% | +8.96% |
 
-![ShareGPT 配对变化](results/paper-sharegpt-changes.png)
+![ShareGPT 配对变化](../results/paper-sharegpt-changes.png)
 
 中负载原生/PLAS 平均程序响应为 1372.38/1093.45 秒，36/48 个程序更早完成；
 高负载为 1412.41/1276.85 秒，30 个程序在到达窗口内完成，原生为 29 个。
@@ -268,7 +269,7 @@ PLAS 的逐卡显存峰值为 22895/24411/24343 MiB，合计各卡峰值为 69.9
 官方 checker 判定 **2/64 个任务通过，成功率 3.125%**；40 个为工具状态不符，
 22 个为执行返回结果不符。官方参考动作的 64 项自检全部通过。本轮 Llama-3.1-8B
 的工具任务完成率较低，后续性能回放保留全部实际轨迹，并同时报告任务结果和调度
-结果。采集统计和逐任务判定见[BFCL 结果](results/bfcl-capture-20261117.json)。
+结果。采集统计和逐任务判定见[BFCL 结果](../results/bfcl-capture-20261117.json)。
 
 checker 的失败详情包含官方 `Directory` 对象，JSON 导出使用该对象的文本表示。
 在服务器和本地独立重跑 checker，64 项判定与失败详情完全一致；模型输入、生成
@@ -279,7 +280,7 @@ checker 的失败详情包含官方 `Directory` 对象，JSON 导出使用该对
 HotpotQA 训练集的 6 个固定问题已完成官方 30 轮搜索，产生 1920 次模型调用和
 145519 个输出 token。每程序平均 320 次调用，平均每调用输出 75.79 token，
 完整输入平均 2398.78 token。6 个程序均自然完成搜索，未触达 400 次调用预算。
-逐问题结果和采集哈希见[LATS 结果](results/lats-capture-20261117.json)。
+逐问题结果和采集哈希见[LATS 结果](../results/lats-capture-20261117.json)。
 
 这 6 个问题的答案均未通过原答案匹配。原始搜索找到正确终结节点时会提前返回；
 本轮搜索均执行完整迭代，形成了更长的程序。论文报告的 LATS 平均为 159.7 次
@@ -326,7 +327,7 @@ Mixed 的平均秒/token 下降主要来自 1-token 程序 `q6Bz7MD-9`，其响�
 慢了 817 秒。ATLAS 共换出 697 次，两组在约 4.2 小时内排空，输出吞吐相近。
 
 两组的输入哈希、每次调用的输入输出长度、模型、版本和引擎配置均相互匹配。
-逐程序数据和 GPU 调度事件见[配对结果](results/p40-agent-pairs-20261118.json)。
+逐程序数据和 GPU 调度事件见[配对结果](../results/p40-agent-pairs-20261118.json)。
 
 ## KV 传输微基准
 
@@ -341,11 +342,11 @@ Mixed 的平均秒/token 下降主要来自 1-token 程序 `q6Bz7MD-9`，其响�
 
 这次 PyTorch 聚合多花 2.87% 的时间。当前聚合仍有 gather、主机 staging 和 scatter
 成本，后续交换优化优先减少打包、分配和同步的次数。这项测量使用 vLLM 的 block 布局，
-原生 SGLang 配对使用前文的 SGLang token 缓存路径。[传输记录](results/p40-vllm-kv-transfer-20261118.json)
+原生 SGLang 配对使用前文的 SGLang token 缓存路径。[传输记录](../results/p40-vllm-kv-transfer-20261118.json)
 
 ## 转入 H20 时的 P40 状态
 
 ShareGPT、LATS、Mixed 和 BFCL 的 0.005/0.01 配对均已完成。BFCL 0.02 原生组
 完成 533 次调用，输出吞吐 1.747 token/s。PLAS 重跑在日志记录到 404/533 次调用后
 收到 SIGTERM，退出状态 143。复核时两张 P40 的显存占用均为 0 MiB。双卡 BFCL
-和后续部署回归转入 H20 阶段。已保存的策略结果和中断日志见[切换记录](results/p40-transition-20261118.json)。
+和后续部署回归转入 H20 阶段。已保存的策略结果和中断日志见[切换记录](../results/p40-transition-20261118.json)。

@@ -13,7 +13,7 @@
 
 单卡可直接读取本地 Qwen3-32B BF16 检查点。Qwen3 模型沿用 0.6.1 的 Qwen2 权重加载和
 执行接口，使用 Qwen3 的独立 head dimension 及 RoPE 前的 Q/K RMSNorm。原生 vLLM
-和 Autellix 共用这份适配。回放入口见 [H20 单卡 Qwen3-32B](../../docs/h20-reproduction.md#单卡-qwen3-32b)。
+和 Autellix 共用这份适配。回放入口见 [H20 单卡 Qwen3-32B](../../docs/experiments/h20-reproduction.md#单卡-qwen3-32b)。
 `qwen3_fused_qk_rope=true` 在单个 Triton kernel 内完成 Q/K 的 RMSNorm 与 RoPE，保留
 原算子的中间舍入，并原样保留 V。该参数可同时应用于原生调度和 PLAS 对照。
 
@@ -62,8 +62,7 @@ vLLM 0.6.1 的分块 prefill 与原生多步执行使用两个独立配置，分
 每次测量完成后，运行目录保存计划和原子写入的 JSON 检查点。以同一组模型、参数和轨迹
 再次运行即可从中断处继续。不同实验、模型尺寸和离线批量使用独立的 `--run-dir`。
 H20 的 vLLM-opt 与 Autellix 回归使用相同模型、到达轨迹、设备、KV 预算及逐调用 token 数。
-最近的 8B、14B 配对见 [H20 窗口边界续跑复测](../../docs/h20-reproduction.md#sglang-窗口边界续跑复测)，
-其他模型的计划和检查点见 [H20 复现记录](../../docs/h20-reproduction.md)。
+8B、14B、70B 的配对结果及检查点集中在 H20 记录。[H20 三种模型与四种工作负载](../../docs/experiments/h20-reproduction.md#h20-三种模型与四种工作负载) · [本地实验归档](../../docs/experiments/h20-reproduction.md#本地实验归档)
 
 | 入口 | 对应的论文实验 |
 | --- | --- |

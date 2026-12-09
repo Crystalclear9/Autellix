@@ -42,7 +42,7 @@ P40 路径同时修复了固定版本 Llama 模型在 PP 下的 tied embedding �
 服务的 64 层按 `20,23,21` 分配，同时考虑 GPU 0 少 1.5 GiB 和末阶段输出 head 的占用。
 服务使用 KV=8192、prefill 上限 4096 和 `autellix_attention_score_elements=16777216`，
 控制接近上下文上限的输入所需的 attention 临时空间。
-完整配置与对照结果见[三卡实验](../../docs/three-gpu-experiment.md)。
+完整配置与对照结果见[三卡实验](../../docs/experiments/three-gpu-experiment.md)。
 
 ## KV 所有权与恢复
 
@@ -94,7 +94,7 @@ Graph、自定义 all-reduce 和 Dynamo 编译。调度子进程内将标准 RMS
 GPU 回归使用 `AUTELLIX_TEST_LEGACY_GPU=1`；仍需设置后端和模型环境变量。
 
 模型、精度、上下文与 GPU 数值测试的最新结果见
-[三卡论文复现实验报告](../../docs/three-gpu-experiment.md)。
+[三卡论文复现实验报告](../../docs/experiments/three-gpu-experiment.md)。
 
 ### 原生调度对照
 
@@ -123,7 +123,7 @@ Triton 调用。使用 overlap 时保留在途结果引用的长度张量。调�
 `autellix_overlap_prefill_refill=true` 允许在已选请求保留原次序时，给当前窗口的空位提交独立
 prefill，调度 trace 用 `overlap_refill_prefill` 记录。需同时开启稳定解码 overlap 和空位补齐，
 并使用分离的 prefill 与 decode。
-配对结果和检查点见 [H20 解码补位和流水线计时复测](../../docs/h20-reproduction.md#解码补位和流水线计时复测)。
+配对结果和检查点见 [H20 解码补位和流水线计时复测](../../docs/experiments/h20-reproduction.md#解码补位和流水线计时复测)。
 `autellix_defer_model_timing=false` 可用于对照，恢复读回前的独立同步。
 流水线首段在采样结果返回时结算自己的 CUDA event 时间，其余阶段在原生消息中传递累计耗时。
 `autellix_cache_paused_kv=true` 也适用于流水线阶段的暂停 KV 和解码容量回收。
@@ -148,6 +148,7 @@ prefill，调度 trace 用 `overlap_refill_prefill` 记录。需同时开启稳�
 通过 `autellix_measure_timing=true` 和调度 trace 可检查该策略对抢占与重新预填充的影响。
 `policy=fcfs` 走 Autellix 的调度窗口和 KV 管理，可与同配置的 PLAS/ATLAS 配对。
 
-配对实验、输入构造限制和结论见 [论文对照审计](../../docs/autellix-paper-audit.md)。
+准备输入和续跑可从工作负载指南开始，H20 记录包含三种模型、四种负载的原生配对及检查点。
+[工作负载与指标](../../docs/workloads.md) · [H20 三种模型与四种工作负载](../../docs/experiments/h20-reproduction.md#h20-三种模型与四种工作负载)
 
 [开发与验证](../../docs/development.md)中的 GPU 测试覆盖真实生成、抢占恢复、程序服务继承和预备请求补位。`AUTELLIX_TEST_REPLICAS=1` 额外测试两个独立副本的路由、取消及清理；设置 `AUTELLIX_TEST_DEVICES=0,1` 可覆盖两张 GPU。HTTP 验证包含客户端流式输出和会话释放。

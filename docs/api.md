@@ -2,11 +2,11 @@
 
 [文档导航](README.md) · [项目首页](../README.md)
 
-本文档中的命令均从仓库根目录执行。
+服务端进程中可直接使用 `InferenceEngine`，独立应用通过 `InferenceClient` 或 HTTP 请求访问已启动的服务。两种接口均可在同一程序会话内复用服务历史。启动服务的方法见安装指南。[安装与首次使用](getting-started.md#启动真实推理服务)
 
 ## 直接 Python 接入
 
-下面是一个完整的真实推理脚本骨架。保存为 Python 脚本运行，不要在交互式解释器中直接创建多进程引擎。
+将示例保存为 Python 文件，在对应后端环境中运行。入口使用 `__main__` 保护以支持多进程启动。
 
 ```python
 from autellix.runtime import InferenceEngine, PolicyConfig, ReplicaConfig

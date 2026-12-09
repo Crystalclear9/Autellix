@@ -2,48 +2,17 @@
 
 [文档导航](README.md) · [项目首页](../README.md)
 
-本文档中的命令均从仓库根目录执行。
+从仓库根目录执行命令。先用 CPU 跑通模拟器，再按所用后端安装真实推理环境。
 
-## 安装
+## CPU 模拟与开发环境
 
-真实后端需要 Linux 或 Ubuntu WSL、可用的 NVIDIA GPU，以及 Python 3.10。两个后端使用不同依赖环境，不要安装到同一个环境。
-
-| 后端 | 固定版本 | 说明 |
-| --- | --- | --- |
-| vLLM | 0.6.1 | [支持范围与实现](../integrations/vllm/README.md) |
-| SGLang | 0.4.9.post6 | [支持范围与实现](../integrations/sglang/README.md) |
-
-在仓库根目录执行，需预先安装 `uv`：
+Python 3.10 或更新版本可直接从源码运行调度模拟。
 
 ```bash
-sudo apt-get update && sudo apt-get install -y build-essential python3-dev
-bash scripts/setup_backend.sh vllm
-source ~/autellix-envs/vllm/bin/activate
+python -m autellix.cli compare --workload figure2 --policies fcfs,mlfq,plas
 ```
 
-安装 SGLang 时将 `vllm` 换成 `sglang`。脚本使用 `requirements/` 中的完整依赖锁文件，并以可编辑方式安装本项目。`AUTELLIX_ENV_DIR` 可指定环境路径；环境内的安装元数据应保留。
-
-## 环境检查与开发安装
-
-下面的命令在 Ubuntu/WSL 中执行。服务端需要 GPU，CPU 模拟器和大部分逻辑测试不需要 GPU。
-
-```bash
-nvidia-smi
-python --version
-command -v uv
-```
-
-后端安装完成并激活环境后，确认当前解释器确实来自该环境：
-
-```bash
-which python
-python -c 'import torch; print(torch.__version__, torch.cuda.is_available())'
-python -c 'from importlib.metadata import version; print(version("vllm"))'
-```
-
-SGLang 环境将最后一行的 `vllm` 改为 `sglang`。锁文件固定 Python 依赖；实验记录另保存模型版本、系统、驱动和启动参数。
-
-只开发模拟器、策略或 HTTP 协议时，可以创建独立 CPU 环境：
+开发模拟器、调度策略或 HTTP 协议时，可在独立环境里安装开发用的依赖。
 
 ```bash
 python -m venv .venv
@@ -52,9 +21,33 @@ python -m pip install -e '.[server]' httpx matplotlib
 python -B -m unittest discover -s tests -v
 ```
 
-Windows PowerShell 激活命令为 `.\.venv\Scripts\Activate.ps1`。没有 Torch 时，依赖 CPU tensor 的测试会跳过；没有显式 GPU 环境变量时，真实推理测试会跳过。测试汇总分别记录通过、失败和跳过数量。
+Windows PowerShell 的激活命令为 `.\.venv\Scripts\Activate.ps1`。真实推理测试通过环境变量显式启用。
+[开发与验证](development.md#验证)
 
-可编辑安装使源码修改立即生效，但运行中的服务和工作进程仍需重启。修改 `pyproject.toml`、入口点或依赖后需重新安装；升级后端版本不能只修改锁文件中的版本号。
+## 安装 GPU 后端
+
+准备 Linux 或 Ubuntu WSL、可用的 NVIDIA GPU 和 `uv`。安装脚本按下表为每个后端
+创建独立的 Python 3.10 环境，并使用 `requirements/` 中的锁文件安装依赖。
+
+| 后端 | 固定版本 | 说明 |
+| --- | --- | --- |
+| vLLM | 0.6.1 | [执行器与原生对照](../integrations/vllm/README.md) |
+| SGLang | 0.4.9.post6 | [调度与 KV 缓存](../integrations/sglang/README.md) |
+
+```bash
+nvidia-smi
+command -v uv
+bash scripts/setup_backend.sh vllm
+bash scripts/setup_backend.sh sglang
+```
+
+只需执行所用后端的安装命令。脚本会以可编辑方式安装本项目，并输出 Python 路径和
+Torch CUDA 状态。缺少编译工具时，可在 Ubuntu 安装 `build-essential` 和
+`python3-dev`。环境默认位于 `~/autellix-envs/<backend>/`，可用
+`AUTELLIX_ENV_DIR` 指定安装位置。
+
+源码修改会在下次启动时生效。修改 `pyproject.toml`、入口点或依赖后重新安装环境。
+[后端迁移清单](development.md#后端迁移清单)
 
 ## 启动真实推理服务
 
@@ -63,22 +56,22 @@ Windows PowerShell 激活命令为 `.\.venv\Scripts\Activate.ps1`。没有 Torch
 ### vLLM
 
 ```bash
+source ~/autellix-envs/vllm/bin/activate
 autellix-serve --backend vllm --model HuggingFaceTB/SmolLM2-135M-Instruct \
-  --policy atlas --devices 0 --state-dir /tmp/autellix-server \
+  --policy atlas --devices 0 --state-dir outputs/serve/vllm \
   --engine-args '{"max_model_len":512,"max_num_seqs":4,"gpu_memory_utilization":0.35,"swap_space":0.25}'
 ```
 
 ### SGLang
 
-在 SGLang 环境执行：
-
 ```bash
+source ~/autellix-envs/sglang/bin/activate
 autellix-serve --backend sglang --model HuggingFaceTB/SmolLM2-135M-Instruct \
-  --policy atlas --devices 0 \
+  --policy atlas --devices 0 --state-dir outputs/serve/sglang \
   --engine-args '{"context_length":512,"max_running_requests":4,"mem_fraction_static":0.35}'
 ```
 
-`--devices 0,1` 表示两个独立单 GPU 副本。SGLang 使用 `--device-groups '0,1,2'`、`pp_size=3` 运行三卡流水线；当前 P40 的 Qwen3-32B 完整启动命令封装在 `bash scripts/serve_p40_three_gpu.sh`。vLLM 张量并行配置见其后端说明。共享 SQLite 状态放在 Linux 本地文件系统。
+`--devices 0,1` 表示两个独立单 GPU 副本。SGLang 使用 `--device-groups '0,1,2'`、`pp_size=3` 运行三卡流水线；P40 的 Qwen3-32B 启动入口为 `bash scripts/serve_p40_three_gpu.sh`。将共享 SQLite 状态放在 Linux 本地文件系统。vLLM 的张量并行分组见配置参考。[设备分组](configuration.md#设备分组)
 
 ## 客户端
 
@@ -112,7 +105,7 @@ with InferenceClient("http://127.0.0.1:8000") as client:
 
 `client.session()` 可显式创建独立会话作用域；自定义程序 ID 支持中文和 `/`。fork 后需创建新客户端，已关闭的客户端不能继续发请求。流式错误或缺少 `[DONE]` 会抛出异常；清理失败不会掩盖已有的应用异常。解释器退出清理是尽力执行，建议使用上下文管理器。
 
-绕过 HTTP 的真实 Python 示例见 [examples/real_inference.py](../examples/real_inference.py)。`InferenceEngine.submit()` 返回由工作进程结果完成的 Future；创建引擎的代码需放在 `if __name__ == "__main__":` 中。
+直接调用时，`InferenceEngine.submit()` 返回由工作进程结果完成的 Future。将创建引擎的入口放在 `if __name__ == "__main__":` 中。[直接推理示例](../examples/real_inference.py) · [Python 与 HTTP 接口](api.md)
 
 | HTTP 接口 | 用途 |
 | --- | --- |

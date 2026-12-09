@@ -2,11 +2,11 @@
 
 [文档导航](README.md) · [项目首页](../README.md)
 
-本文档中的命令均从仓库根目录执行。
+从仓库根目录执行命令。先准备含提示和调用依赖的工作负载，随后运行回放，再按原始 JSON 汇总吞吐和延迟。安装对应推理后端后可运行 GPU 示例。[安装与首次使用](getting-started.md#安装-gpu-后端)
 
 ## 真实工作负载
 
-[examples/real_workload.json](../examples/real_workload.json) 提供小型顺序和分支依赖示例，不是论文数据集：
+用仓库中的顺序与分支依赖示例验证回放入口。论文工作负载的准备方式见下方相关章节。[小型工作负载示例](../examples/real_workload.json)
 
 ```bash
 python -m autellix.runtime.benchmark --backend vllm \
@@ -18,7 +18,7 @@ python -m autellix.runtime.benchmark --backend vllm \
 
 工作负载使用含真实文本提示的 JSON/JSONL，不能用只有 token 长度的模拟数据替代。`parents` 描述调用依赖；`arrival_time` 和 `think_time` 单位为秒；已有完整历史的提示可设 `append_parent_outputs=false`。多个 `--workload` 文件可组成混合负载。
 
-`--arrival-rates 1,2,4 --programs 100 --seed 42` 可选地生成泊松到达流，不是使用本项目的必要步骤。结果包含响应时间、输出吞吐、TTFT、程序关键路径 token 延迟、配置、依赖版本和输入哈希。零输出程序的 token 延迟为 null。vLLM 原生对照模式见后端说明。
+`--arrival-rates 1,2,4 --programs 100 --seed 42` 可选地生成泊松到达流，不是使用本项目的必要步骤。结果包含响应时间、输出吞吐、TTFT、程序关键路径 token 延迟、配置、依赖版本和输入哈希。零输出程序的 token 延迟为 null。通用 benchmark 在每组回放完成后写入截至该组的结果。vLLM 原生对照模式见后端说明。[vLLM 原生基准对照](../integrations/vllm/README.md#原生基准对照)
 
 ## 工作负载数据格式与指标
 
@@ -86,10 +86,10 @@ benchmark 另行从 `submit()` 前开始计时，所以其关键路径调用延�
 ShareGPT 子集回放和配对重复实验，保存原始结果及输出哈希；
 `scripts/summarize_sglang_comparison.py` 拒绝缺失配对/重复，保留负收益和输出不一致标记。
 正的 latency reduction / throughput gain 表示改善，负值表示退化；汇总保留全部配对。
-源码与论文对应、数据设置和实测结果见 [论文核对与实验](autellix-paper-audit.md)。
+源码与论文对应、数据设置和实测结果见 [论文核对与实验](experiments/autellix-paper-audit.md)。
 
 H20 配对保留原生默认组、接入版和选项消融。每条轨迹记录源代码指纹、物理设备及逐调用
-输入和输出长度。用独立随机种子复查调参结果，分别报告吞吐和程序级延迟。 [H20 复现记录](h20-reproduction.md)
+输入和输出长度。用独立随机种子复查调参结果，分别报告吞吐和程序级延迟。 [H20 复现记录](experiments/h20-reproduction.md)
 
 ## 完整对话与负载曲线
 
@@ -97,19 +97,24 @@ ShareGPT 原始文件的 `<对话ID>_<数字>` 后缀是消息偏移。准备脚
 对话的片段，再按整段对话过滤上下文；重叠消息逐项核对。默认保留 1–80 次调用，
 上下文 32768，输出长度不截短。`--source-records` 可复测旧的分片协议。
 
+下面使用 P40 样例计划。先将计划中的 `model`、`device`、`workload` 与后端参数改为本机值，
+并使 `workload` 指向准备脚本的输出。使用 H20 时按对应实验计划填写参数。
+[H20 计划与检查点](experiments/h20-reproduction.md#本地实验归档)
+
 ```bash
 python scripts/prepare_sharegpt_replay.py \
   --source /mnt/masfiles/autellix/datasets/paper/sharegpt.json \
   --model /mnt/masfiles/autellix/models/Meta-Llama-3.1-8B-Instruct \
   --programs 128 --seed 42 --output outputs/sharegpt-whole128.json
 python scripts/run_sglang_matrix.py --plan examples/p40-sharegpt-plan.json \
-  --output outputs/load-curve.json
+  --output outputs/load-curve.json --resume
 python scripts/summarize_sglang_matrix.py outputs/load-curve.json \
   --output outputs/load-curve-summary.json
 ```
 
-计划中的模型、数据和设备路径可按机器修改。所有策略在同一到达率、重复编号下使用
-相同 trace；每次重启引擎、预热后计时。该顺序回放保留参考历史、固定参考输出长度，
+配对 runner 每完成一次回放就写入检查点。`--resume` 复用通过计划、依赖版本、源码指纹
+和输入 trace 校验的已完成记录。所有策略在同一到达率和重复编号下使用相同 trace，
+每次重启引擎、预热后计时。该顺序回放保留参考历史、固定参考输出长度，
 生成内容不反馈到下轮输入。用 `paper_sequential_token_latency` 比较程序响应秒数/输出
 token 随程序到达率的变化；`output_tokens_per_second` 包含到达间隔和尾部排空时间。
 这是两个不同指标。汇总分别报告输入/长度匹配和生成文本一致数。
@@ -128,5 +133,5 @@ CPU 合成负载按论文表校准平均调用数和 token 数，用于检查策
 回放使用这些固定输入与长度，输出文本不改变后续工作量。混合采样先等概率选择
 数据集，再在该数据集中选取完整程序。`summarize_paper_suite.py` 汇总配对结果、
 到达窗口内完成量、排空时间和固定延迟目标对应的实测到达率。
-参数与运行结果见[原始工作负载实验](paper-workload-experiment.md)，准备及重跑命令见
-[服务器目录](server-layout.md)。
+参数与运行结果见[原始工作负载实验](experiments/paper-workload-experiment.md)，准备及重跑命令见
+[服务器目录](experiments/server-layout.md)。

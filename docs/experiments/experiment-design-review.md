@@ -1,13 +1,13 @@
 # Autellix 论文复现尝试：完整对话、调度实现与负载实验
 
-本页保留单卡实验记录。后续三卡模型并行、32B 模型与多副本对照见
-[三卡大模型实验](three-gpu-experiment.md)。
+本页记录 P40 单卡的对照协议和消融。扩展到 32B、流水线或多副本时可查看后续记录。
+[三卡大模型实验](three-gpu-experiment.md) · [当前回放入口](../workloads.md)
 
 本轮接续[上一轮源码与 GPU 核对](autellix-paper-audit.md)，重新检查源代码、输入构造、
 指标和 SGLang 对照条件。依据为 [Autellix 论文 v1](https://arxiv.org/html/2502.13965v1)
 的算法 1/2、实现章节与实验章节。
 92 个 Python/启动脚本的路径、行数和 SHA256 见
-[本轮源码清单](results/design-review-source-inventory.json)。
+[本轮源码清单](../results/design-review-source-inventory.json)。
 
 ## 源码实现结论
 
@@ -141,7 +141,7 @@ SmolLM2-135M FP32，12 程序、48 调用、1532 输出 token，B=2、N=8、K=0�
 
 响应与 token 延迟变化为负表示改善，吞吐变化为正表示改善。
 
-![完整对话负载曲线](results/design-review-load.png)
+![完整对话负载曲线](../results/design-review-load.png)
 
 补充组 `plas-wide-history` 保持时间片 ×64、N=8、K=1，只将历史区间改为 ×1024，复用同一高负载原生基线。最低队列接纳从 48/66 降至 19/66；论文指标改善从 6.06% 扩大到 11.21%，吞吐差距从 −1.63% 缩至 −0.52%。平均响应仍增加 5.37%，说明收益集中于部分短程序。
 
@@ -174,7 +174,7 @@ SmolLM2-135M FP32，12 程序、48 调用、1532 输出 token，B=2、N=8、K=0�
 
 本地和 Linux 各 126 项测试：120 通过、6 项 GPU 条件测试跳过。另在 P40 完成真实生成/抢占/继承、双 GPU 副本路由与取消、KV 往返、FP16/FP32 分块 attention 四项 GPU 检查，以及 K=1 补位检查。三个实验任务均正常退出。
 
-完整参数、P95、文本一致数、到达窗口、排空耗时和队列计数见[机器可读结果](results/design-review.json)。原始日志与结果保存在服务器 `/mnt/masfiles/autellix/runs/design-review`。
+完整参数、P95、文本一致数、到达窗口、排空耗时和队列计数见[机器可读结果](../results/design-review.json)。原始日志与结果保存在服务器 `/mnt/masfiles/autellix/runs/design-review`。
 
 
 ## Figure 2 的核对

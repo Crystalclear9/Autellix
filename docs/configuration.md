@@ -2,7 +2,7 @@
 
 [文档导航](README.md) · [项目首页](../README.md)
 
-本文档中的命令均从仓库根目录执行。
+先选后端与设备组，再设置策略和各后端的模型参数。服务和回放共用策略配置，后端参数放在 `--engine-args` 的 JSON 对象中。[安装与首次使用](getting-started.md)
 
 ## 调度参数
 
@@ -18,7 +18,7 @@
 
 `--schedule-interval`、`--overprovision`、`--implementation` 可在服务和真实工作负载命令中设置。
 服务 CLI 另有 `--quantum-scale`、`--boundary-scale` 缩放默认时间片和区间，默认 1；
-完整策略参数通过 `PolicyConfig` 配置。这些数值是项目选择，不是论文公布的完整参数表。
+完整策略参数通过 `PolicyConfig` 配置。上表记录本项目默认值，配对实验使用计划文件指定的参数。
 
 `paper` 使用论文描述的调度语义。`compat` 是可选的旧后端调度包装方式。窗口内仍需逐 token 更新执行元数据；预备请求需要真实 prefill（包括首个采样 token）或 KV 换入，并占用显存。
 
@@ -37,7 +37,7 @@
 | `--implementation` | `paper` | `paper` 或 `compat` |
 | `--schedule-interval` | `8` | 正整数，解码窗口长度 |
 | `--overprovision` | `1` | 非负整数，预备请求数 |
-| `--engine-args` | `{}` | 传给当前后端的 JSON 对象，不是通用跨后端配置 |
+| `--engine-args` | `{}` | JSON 对象，字段按选用的后端填写 |
 | `--state-dir` | 自动创建临时目录 | SQLite 和 trace 所在目录；每个服务实例使用独立目录 |
 | `--host`、`--port` | `127.0.0.1`、`8000` | HTTP 监听地址和端口 |
 
@@ -139,7 +139,7 @@ SGLang 可显式设置 `autellix_legacy_gpu=true`（默认关闭），用于实�
 它默认 `dtype=float32`，保留显式指定的 `dtype=float16`；固定使用
 `attention_backend=torch_native`、`sampling_backend=pytorch`、
 `disable_cuda_graph=True`、`disable_custom_all_reduce=True`，并在 scheduler 进程禁用
-Dynamo、替换标准模型算子。已测模型与配置见[验收记录](p40-validation-20261115.md)。
+Dynamo、替换标准模型算子。已测模型与配置见[验收记录](experiments/p40-validation-20261115.md)。
 
 `autellix_attention_score_elements` 控制 P40 前缀 attention 的单块 score 元素预算，
 默认 `67108864`。三卡 32B 服务使用 `16777216`，将每个 FP32 score 块上限从

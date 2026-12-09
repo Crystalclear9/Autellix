@@ -2,7 +2,7 @@
 
 [文档导航](README.md) · [项目首页](../README.md)
 
-本文档中的命令均从仓库根目录执行。
+源码按真实执行、后端适配与 CPU 模拟划分。目录树见项目首页。[目录结构](../README.md#目录结构)
 
 ## 实现范围
 
@@ -16,8 +16,8 @@
 
 已验证真实生成、抢占恢复、预备请求补位、HTTP、路由、取消和会话清理。
 独立副本用于程序路由；PP 副本将同一模型按层分布在多个 GPU。
-Llama-3.1-8B 单卡对照见[单卡实验](experiment-design-review.md)，
-Qwen3-32B 的 PP=3 实现和结果见[三卡实验](three-gpu-experiment.md)。
+Llama-3.1-8B 单卡对照见[单卡实验](experiments/experiment-design-review.md)，
+Qwen3-32B 的 PP=3 实现和结果见[三卡实验](experiments/three-gpu-experiment.md)。
 
 ## 架构与维护入口
 
@@ -44,6 +44,7 @@ InferenceClient / HTTP 请求 / 直接 Python 调用
 | `integrations/vllm/paper.py` | vLLM 默认模式接纳、显存预留及窗口继续执行 |
 | `integrations/vllm/backend.py`、`executor.py` | 引擎初始化、计时、请求转换及 TP worker 钩子 |
 | `integrations/sglang/scheduler.py` | SGLang 队列接纳、重排、补位和生命周期钩子 |
+| `integrations/sglang/pipeline.py` | SGLang 流水线的调度接纳、批次通信与 GPU 计时 |
 | `integrations/sglang/swap.py`、`reserve.py`、`pressure.py` | 主机备份、radix 锁、预备 KV 和显存压力处理 |
 | `autellix/runtime/benchmark.py` | 真实文本工作负载、依赖驱动与实测指标 |
 
@@ -57,21 +58,6 @@ python -m autellix.cli paper-preset --preset workload-analysis --dataset tests/f
 ```
 
 在线 `atlas` 对应算法 1，显式父节点版本 `atlas-dag` 对应公式 2。模拟窗口按模型 tick 而非真实解码步计数；执行、缓存命中率及交换开销都是成本模型。模拟器中的 `vllm` / `vllm-opt` 标签使用成本模型；GPU 测量由 `autellix.runtime` 完成。
-
-## 目录
-
-| 路径 | 内容 |
-| --- | --- |
-| `autellix/runtime/` | 真实推理协调、策略、客户端、HTTP 与 KV 传输 |
-| `integrations/` | 固定版本的 vLLM / SGLang 后端 |
-| `autellix/core/` | 调度模拟器和执行成本模型 |
-| `autellix/frontend/`、`autellix/experiments/` | 模拟客户端、数据导入与实验工具 |
-| `autellix/*.py` | CLI 和旧导入兼容接口 |
-| `scripts/`、`requirements/` | 安装、验证脚本和依赖锁文件 |
-| `examples/`、`tests/` | 真实推理示例、回归测试和小型输入 |
-| `cuda/` | 真实 KV 传输微基准 |
-
-本地模型、PDF、临时文件、缓存、安装元数据和生成输出不提交。保留仍被使用的模型与环境；测试和验证输出可以重新生成。
 
 ## 程序级服务历史
 

@@ -1,8 +1,8 @@
 # P40 服务器迁移（2026-11-17）
 
-新连接为 `ssh -p 47541 root@cn-north-b.ssh.damodel.com`。
-旧服务器的 Autellix 目录约 133 GB，整体迁入新实例；已完成的实验结果保留原始硬件
-记录，新采集和后续配对在新实例上继续。
+本页记录 2026-11-17 的 P40 迁移验收。旧服务器的 Autellix 目录约 133 GB，整体迁入
+新实例。已完成的实验保留原始硬件记录，之后的采集和配对在新实例上继续。
+[历史目录映射](server-layout.md) · [后续工作负载实验](paper-workload-experiment.md)
 
 ## 迁移验收
 
@@ -10,7 +10,7 @@
 142286847353 字节文件内容，运行状态目录 148 项、379074711 字节，SHA256 比较
 均无差异。完整清单保存在服务器 `logs/migration-47541-*-files.json`，本地副本压缩为
 `outputs/archive/p40/migration-47541/files.json.gz`。解压后的内容沿用原清单的 SHA-256。
-迁移的硬件、检查点和 GPU 验证结果见验收记录。[精简验收结果](results/server-migration-20261117.json)
+迁移的硬件、检查点和 GPU 验证结果见验收记录。[精简验收结果](../results/server-migration-20261117.json)
 
 新实例补装系统依赖 `libnuma1`，SGLang/Torch 与 vLLM/Torch 两套环境均成功导入。
 146 项回归中 139 项通过、7 项跳过。GPU 0 完成 2.125 GiB KV 精确往返，临时 GPU

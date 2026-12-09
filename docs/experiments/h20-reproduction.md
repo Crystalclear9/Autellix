@@ -1,6 +1,9 @@
 # Autellix 论文复现尝试 · H20
 
-`h20-env-zy-fjr` 用于代码和数据同步，`h20-gpu-zy-fjr` 用于计算。代码位于
+看 8B、14B、70B 的吞吐与延迟可直接查看配对表。下方归档章节说明检查点和源码校验位置，
+其余章节保留历轮部署、消融和功能验证。[吞吐与程序级延迟](#吞吐与程序级延迟) · [本地实验归档](#本地实验归档)
+
+实验期间，`h20-env-zy-fjr` 用于代码和数据同步，`h20-gpu-zy-fjr` 用于计算。代码位于
 `/home/nice/qiuzeyu/stu/fjr/code/autellix`，数据、计划、结果保存在
 `/home/nice/qiuzeyu/stu/fjr/data/autellix`，环境为 `fjr` 的 `autellix-sglang`。
 SQLite、进程间通信和编译缓存使用每次运行独立创建的 `/tmp/fjr-autellix-*` 目录。完成后
@@ -1181,17 +1184,17 @@ SHA-256 已核对，记录位于 `data/autellix/import/migration-verification.js
 模型直接从 `/data-hdd/opt/models` 读取。
 
 持久盘的 `data/autellix/runs/` 保存 34 次已完成的性能测量和对应计划。回放命令自动使用
-`--resume`，按配置、模型、版本和轨迹哈希匹配已完成的测量。[机器可读汇总](results/h20-20261119.json)
+`--resume`，按配置、模型、版本和轨迹哈希匹配已完成的测量。[机器可读汇总](../results/h20-20261119.json)
 
 ## 论文机制与实现
 
 | 论文条目 | 当前 vLLM 实现与实验核对 |
 | --- | --- |
-| §4.2.1 程序表、PLAS、ATLAS | [`ProgramTable` 和 `RuntimeScheduler`](../autellix/runtime/policy.py) 保存会话、调用及累计等待时间。PLAS 继承已完成调用的累计模型时间。在线 ATLAS 继承程序当前的最长已观察服务路径标量，完成时以 `max(旧值, 继承值 + 本次模型时间)` 更新。DAG 回放按依赖提交调用，在线调度使用程序表标量。 |
-| §4.2.2 队列、抢占、防饥饿 | [`PaperPlan`](../integrations/vllm/paper.py) 按程序优先级选取全局批次，遇到 token 或 KV 容量限制时保留可接纳的队首。时间片用尽后降级，较低队列按程序历史和调用当前窗口的等待/服务比提升。请求压入 vLLM 的实际执行批次，CUDA event 记录模型时间。BFCL 1.92 的轨迹含 3,321 次提升和 1,365 次换出及恢复。 |
-| §4.2.2 N 步和 K 个预备请求 | [`SchedulingWindow`](../autellix/runtime/window.py) 冻结 N 步的优先次序，预填充或恢复 K 个候补请求，活动请求完成后窗口内补位。ShareGPT 1.92 记录了 74 次补位。接入层仍使用 vLLM 的逐步执行与 KV 元数据接口，保留每步的元数据构造和 CUDA 计时同步。 |
-| §4.3 路由与 §5 会话 | [`InferenceEngine`](../autellix/runtime/engine.py) 按副本的未完成调用数选择负载最低的引擎，超过 2,048 token 的请求复用程序亲和的副本。已测两个及四个 8B 副本，以及两个双卡 TP 的 70B 副本。 |
-| §5 聚合 KV 交换 | [`PackedKVLayout`](../autellix/runtime/packed_kv.py) 接入两个后端的真实 KV 交换。每个载荷用一个 Triton kernel 完成跨层 GPU 打包或解包，再通过锁页缓冲区批量传输。此前的 PyTorch 路径保留作消融，其 H20 8–512 块往返微基准较原生 vLLM 快 1.14–1.30 倍。 |
+| §4.2.1 程序表、PLAS、ATLAS | [`ProgramTable` 和 `RuntimeScheduler`](../../autellix/runtime/policy.py) 保存会话、调用及累计等待时间。PLAS 继承已完成调用的累计模型时间。在线 ATLAS 继承程序当前的最长已观察服务路径标量，完成时以 `max(旧值, 继承值 + 本次模型时间)` 更新。DAG 回放按依赖提交调用，在线调度使用程序表标量。 |
+| §4.2.2 队列、抢占、防饥饿 | [`PaperPlan`](../../integrations/vllm/paper.py) 按程序优先级选取全局批次，遇到 token 或 KV 容量限制时保留可接纳的队首。时间片用尽后降级，较低队列按程序历史和调用当前窗口的等待/服务比提升。请求压入 vLLM 的实际执行批次，CUDA event 记录模型时间。BFCL 1.92 的轨迹含 3,321 次提升和 1,365 次换出及恢复。 |
+| §4.2.2 N 步和 K 个预备请求 | [`SchedulingWindow`](../../autellix/runtime/window.py) 冻结 N 步的优先次序，预填充或恢复 K 个候补请求，活动请求完成后窗口内补位。ShareGPT 1.92 记录了 74 次补位。接入层仍使用 vLLM 的逐步执行与 KV 元数据接口，保留每步的元数据构造和 CUDA 计时同步。 |
+| §4.3 路由与 §5 会话 | [`InferenceEngine`](../../autellix/runtime/engine.py) 按副本的未完成调用数选择负载最低的引擎，超过 2,048 token 的请求复用程序亲和的副本。已测两个及四个 8B 副本，以及两个双卡 TP 的 70B 副本。 |
+| §5 聚合 KV 交换 | [`PackedKVLayout`](../../autellix/runtime/packed_kv.py) 接入两个后端的真实 KV 交换。每个载荷用一个 Triton kernel 完成跨层 GPU 打包或解包，再通过锁页缓冲区批量传输。此前的 PyTorch 路径保留作消融，其 H20 8–512 块往返微基准较原生 vLLM 快 1.14–1.30 倍。 |
 | §6 实验覆盖 | 8B 四类在线负载共 60 个 vLLM 实验，70B 四卡张量并行共 20 个；另有多副本、耗时拆分、KV 微基准和 SRPT 模拟。8B 离线 128 完成全组，1,000 与 4,000 有部分组合完成。论文使用 A100，本轮使用 H20，Falcon-180B 尚未运行。 |
 
 这是一次 Autellix 论文复现尝试。核心调度、路由和 KV 交换均接入了真实推理。实验中的
@@ -1617,7 +1620,7 @@ KV 往返。计划、日志与原始数据保存在 `data/autellix/runs/paper-vl
 下表以同资源、同 Triton 配置的原生 SGLang 为基准。响应和秒/token 越低越好，
 输出吞吐越高越好。
 
-![H20 8B 四类工作负载程序级延迟](results/h20-workload-curves.png)
+![H20 8B 四类工作负载程序级延迟](../results/h20-workload-curves.png)
 
 | 工作负载与到达率（程序/秒） | 策略 | 平均程序响应 | 论文秒/token | 输出吞吐 |
 | --- | --- | ---: | ---: | ---: |

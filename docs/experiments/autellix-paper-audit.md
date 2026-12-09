@@ -1,10 +1,10 @@
 # Autellix 论文复现尝试：源码核对与 GPU 实验
 
-后续的完整对话恢复、BOS 修正、调度时间尺度消融和负载曲线见
-[完整对话与负载实验](experiment-design-review.md)。本页保留上一轮协议与结果。
-后续工作负载、修复和目录见[原始工作负载复现](paper-workload-experiment.md)与
-[服务器目录](server-layout.md)。最近的 SGLang 和 vLLM 配对见 [H20 三种模型与四种工作负载](h20-reproduction.md#h20-三种模型与四种工作负载)。
-下文的服务进程、实现清单和差距对应 P40 验收时的版本。
+本页记录 P40 环境下的源码审查、开销定位和 GPU 对照。后续的完整对话恢复、
+BOS 修正、调度量纲消融与工作负载复现依次见相关实验。重新运行可从工作负载指南选择
+当前入口。[完整对话与负载实验](experiment-design-review.md) · [原始工作负载复现](paper-workload-experiment.md) · [工作负载指南](../workloads.md)
+
+8B、14B 和 70B 的两种后端配对汇总见 H20 记录。[H20 三种模型与四种工作负载](h20-reproduction.md#h20-三种模型与四种工作负载)
 
 复现目标：[Autellix arXiv:2502.13965v1](https://arxiv.org/html/2502.13965v1)。
 本项目实现论文的程序调度方法，推理后端为 vLLM 0.6.1 和 SGLang 0.4.9.post6。
@@ -13,8 +13,8 @@
 ## 源码与论文对应
 
 检查覆盖 runtime、两种后端、模拟器、客户端、HTTP、数据导入、实验工具、
-启动脚本和回归测试。84 个 Python/启动脚本的列表及 SHA256 见[源码清单](results/p40-source-inventory.json)。
-[机器可读实验汇总](results/p40-20261115.json)记录每组参数、指标、输出一致性、模型哈希和 trace 计数。
+启动脚本和回归测试。84 个 Python/启动脚本的列表及 SHA256 见[源码清单](../results/p40-source-inventory.json)。
+[机器可读实验汇总](../results/p40-20261115.json)记录每组参数、指标、输出一致性、模型哈希和 trace 计数。
 
 | 论文机制 | 源码入口 | 实现情况 |
 | --- | --- | --- |

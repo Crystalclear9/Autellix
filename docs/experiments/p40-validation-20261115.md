@@ -1,15 +1,14 @@
 # P40 初次部署与验证（2026-11-15）
 
-本页保存初次部署记录；后续源码修正、原模型实验与性能分析见[论文复现实验报告](autellix-paper-audit.md)。
-三卡运行与当前部署配置见[三卡大模型实验](three-gpu-experiment.md)。
+本页记录 2026-11-15 的 P40 初次部署和小模型验收。后续的源码修正和三卡配置见相应实验，
+新环境从安装指南开始。[源码核对与 GPU 实验](autellix-paper-audit.md) · [三卡大模型实验](three-gpu-experiment.md) · [安装指南](../getting-started.md)
 
 已在 3 张 Tesla P40 的服务器上完成真实 SGLang 推理验证。当时常驻服务使用
 GPU 2、ATLAS、SmolLM2-135M-Instruct，监听 `127.0.0.1:8000`，显存约 845 MiB。
 服务通过 nohup 保持运行；未配置机器重启后的自动启动。
 
 初次部署在线复核：2026-11-15 16:19（Asia/Shanghai），`/health` 返回 `ok`，
-`/v1/models` 返回持久盘中的 SmolLM2-135M-Instruct。这里的模型指服务器推理模型，
-与执行部署工作的 Codex 对话模型无关。本次完成了小模型功能基线。
+`/v1/models` 返回持久盘中的 SmolLM2-135M-Instruct，完成小模型功能基线。
 
 ## 服务器资源快照
 

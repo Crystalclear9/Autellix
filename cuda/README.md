@@ -4,10 +4,11 @@
 
 ## 运行
 
-在有 CUDA 的 vLLM 环境中执行：
+在仓库根目录激活支持 CUDA 的 vLLM 环境后运行。用 `--output` 保存耗时与带宽的 JSON 结果。
 
 ```bash
-python cuda/batched_swap_benchmark.py --blocks 128 --layers 32 --block-bytes 32768 --iterations 10 --fused
+python cuda/batched_swap_benchmark.py --blocks 128 --layers 32 \
+  --block-bytes 32768 --iterations 10 --fused --output outputs/kv-transfer.json
 ```
 
 默认对照为 vLLM 编译后的 `swap_blocks`。`--baseline python` 改为逐 block 的 Python 复制，其测量包含 Python 调用开销；结果记录所选基线。

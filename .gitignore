@@ -14,3 +14,12 @@ temp/
 build/
 dist/
 outputs/
+
+# Runtime artifacts
+*.log
+*.pid
+*.exit
+*.prof
+programs.sqlite
+programs.sqlite-wal
+programs.sqlite-shm

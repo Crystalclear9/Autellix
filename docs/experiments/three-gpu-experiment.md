@@ -3,7 +3,8 @@
 本轮把一个 Qwen3-32B 模型拆到三张 P40 上执行，并与相同资源配置的原生
 SGLang 调度对照。论文依据仍为 [Autellix v1](https://arxiv.org/html/2502.13965v1)。
 本页保留三卡 32B 实验时的实现状态与数据；后续固定版本 BFCL/LATS 工作流、
-长上下文修复和 8B 负载曲线见[原始工作负载复现](paper-workload-experiment.md)。
+长上下文修复和 8B 负载曲线见后续记录。本页的运行命令对应当时的 P40 模型与设备分组。
+[原始工作负载复现](paper-workload-experiment.md) · [设备分组](../configuration.md#设备分组)
 
 ## 三卡资源与模型
 
@@ -32,7 +33,7 @@ Qwen3-32B 的 64 个 Query heads 和 8 个 KV heads 不适合三路 TP，
 GPU 之间通过 PCIe 通信，拓扑为 PHB/PIX。利用率来自 `nvidia-smi`，其中包含
 通信活动；各阶段实际执行另外用 CUDA events 计时。
 完整版本、CPU 配额、拓扑、模型结构及 tokenizer/config 哈希见
-[环境记录](results/three-gpu-environment.json)。模型配置文件中的权重类型为 BF16，
+[环境记录](../results/three-gpu-environment.json)。模型配置文件中的权重类型为 BF16，
 加载时显式转为 P40 使用的 FP16。
 
 ## 代码实现
@@ -74,7 +75,7 @@ GPU 之间通过 PCIe 通信，拓扑为 PHB/PIX。利用率来自 `nvidia-smi`�
 | 论文专用 CUDA 交换内核 | 待实现；当前是 PyTorch 打包传输，SGLang 尚未跨请求合并交换 |
 | 论文全部硬件和模型条件 | 本轮覆盖 P40、Llama-3.1-8B 和 Qwen3-32B；A100、70B/180B、论文全部负载曲线尚未运行 |
 
-[源码清单](results/three-gpu-source-inventory.json)保留各 Python/启动脚本的路径、行数和统一为 LF 换行后的 SHA256；早期单卡的逐模块核对见
+[源码清单](../results/three-gpu-source-inventory.json)保留各 Python/启动脚本的路径、行数和统一为 LF 换行后的 SHA256；早期单卡的逐模块核对见
 [源码与实验设计检查](experiment-design-review.md)。当前项目是 Autellix 论文复现尝试，
 主要调度机制已进入真实 GPU 执行路径，实验覆盖情况按上表记录。
 
@@ -101,8 +102,8 @@ GPU 之间通过 PCIe 通信，拓扑为 PHB/PIX。利用率来自 `nvidia-smi`�
 重新构造输入。保留整个对话、参考回答长度和顺序依赖，固定参考历史，设置
 `ignore_eos=true`。按 4096 context 筛选整个会话后建立 32 个程序的候选池，
 种子 100 抽样 8 个程序，共 30 次调用、8182 个输出 token；Poisson 到达率
-为每秒 0.08 个程序。参数见[完整计划](results/three-gpu-plan.json)，数据来源、
-筛选 ID 和回放哈希见[数据清单](results/three-gpu-workload.json)。
+为每秒 0.08 个程序。参数见[完整计划](../results/three-gpu-plan.json)，数据来源、
+筛选 ID 和回放哈希见[数据清单](../results/three-gpu-workload.json)。
 
 原生组使用 SGLang 自身的调度与 KV 管理；Autellix 组使用 PLAS，适配顺序调用
 程序。双方使用相同模型、精度、分层、请求输入、到达轨迹、B 和 KV 容量。
@@ -120,7 +121,7 @@ ShareGPT 对话池，24 个程序、137 次调用、41616 个输出 token，到�
 结果同时保留到达窗口与排空耗时，便于检查长尾对整段吞吐的影响。
 一组比较相同程序路由下的原生 SGLang 与 PLAS；另外固定 PLAS，分别使用
 program、least-used、round-robin 路由，检查论文 §6.4 的数据亲和收益。
-参数见[三副本计划](results/three-replica-plan.json)。
+参数见[三副本计划](../results/three-replica-plan.json)。
 
 ## Qwen3-32B 三卡对照结果
 
@@ -140,20 +141,20 @@ program、least-used、round-robin 路由，检查论文 §6.4 的数据亲和�
 程序慢 6.67%–28.24%。按输出长度归一化的指标更重视短程序，因此改善幅度大于
 不归一化的平均响应。8 个样本的 P95/P99 均为最大响应，原始结果保留全部单程序值。
 
-![逐程序配对响应](results/three-gpu-programs.png)
+![逐程序配对响应](../results/three-gpu-programs.png)
 
 Autellix 真实工作负载产生 5241 个执行批次、658 个调度窗口、60 次换出和 60 次恢复，
 累计换出 26164 个 token 的 KV，62 次预备保留、60 次缓存恢复、3 次补位。
 三个阶段的 10641 条 batch/执行/交换/完成记录逐条相同（含预热）；GPU 服务计时为三个阶段
 累计 3781.60 秒。这里的累计服务时间可以大于墙钟时间，因为三张卡同时工作。
 
-![三卡显存与利用率](results/three-gpu-usage.png)
+![三卡显存与利用率](../results/three-gpu-usage.png)
 
 两组输入和到达轨迹 SHA256 相同，每次调用生成 token 数相同，30 次生成中 21 次文本
 哈希相同。实验使用固定参考历史，文本差异不会改变后续输入或工作量。抢占恢复的数据
 正确性另由同一 FP32 模型的中断/连续贪心生成回归检验。
 该结果为种子 100、到达率 0.08/s 的一次配对运行，完整数字见
-[32B 结果 JSON](results/three-gpu-32b.json)。
+[32B 结果 JSON](../results/three-gpu-32b.json)。
 
 这轮将单卡改成 PP=3，同时修正 N 步 KV 接纳并实现微批次预备请求。观测到首 token
 等待明显缩短、短程序更早结束、整个 trace 更早排空。各项改动的独立贡献还需要消融；
@@ -178,7 +179,7 @@ Autellix 真实工作负载产生 5241 个执行批次、658 个调度窗口、6
 例如 104-token 程序从 69.65 秒降到 25.95 秒，259-token 程序从 191.53 秒降到
 78.38 秒；两个最长程序则明显变慢。
 
-![三副本逐程序响应](results/three-replica-programs.png)
+![三副本逐程序响应](../results/three-replica-programs.png)
 
 **最集中的损失来自两个长程序的放置。** 7775-token 程序从 1624.96 秒增加到
 2800.66 秒，13598-token 程序从 3314.91 秒增加到 4459.75 秒。二者增加的
@@ -191,12 +192,12 @@ PLAS 三卡分别生成 8540、8468、24608 个 token，GPU 2 占 59.13%；逐�
 PLAS 组前两张卡约在前 13 分钟结束工作，GPU 2 持续到约 75 分钟。
 两种配置均加载并使用三张卡，后期空闲源于程序顺序依赖和固定亲和位置。
 
-![三副本显存与利用率](results/three-replica-usage.png)
+![三副本显存与利用率](../results/three-replica-usage.png)
 
 真实 PLAS trace 包含 2498 个窗口、19942 个执行批次、39 对换出/恢复、17847 个
 换出 token、59 次预备保留和 21 次补位；实际送入模型的 input tensor 共 84343 个
 token，包含 prefill 与逐步 decode。它用于和后续不同路由的相同工作量比较重算量。
-完整结果保留在[三副本结果 JSON](results/three-replica.json)。
+完整结果保留在[三副本结果 JSON](../results/three-replica.json)。
 
 本组是调度器与动态路由共同作用的端到端结果。要进一步分离原因，应固定原生组
 的逐调用副本分配重跑 PLAS，再与动态 program 路由比较；这样可以区分本地调度
@@ -229,9 +230,9 @@ round-robin 将 137 次调用分配为 46/46/45 次，逐卡平均利用率为
 三种路由中，least-used 的平均和归一化程序延迟最低，round-robin 最早排空，
 program 的模型输入量最低。
 
-![三种路由的逐卡资源使用](results/three-routing-usage.png)
+![三种路由的逐卡资源使用](../results/three-routing-usage.png)
 
-[三种路由的逐程序响应图](results/three-routing-programs.png)展示各长度程序的收益分布。
+[三种路由的逐程序响应图](../results/three-routing-programs.png)展示各长度程序的收益分布。
 
 三种 PLAS 路由都生成相同的 41616 个 token。模型输入量包含纯 prefill、decode
 以及混合批次的全部 input tensor；因此可以比较额外输入工作量。原生组没有安装
@@ -317,7 +318,7 @@ context=4096 和 B=6。减小静态 KV 池为 prefill 留出临时空间，
 分别生成 14/17 token 的摘要。服务同时显存峰值 **70791 MiB（69.13 GiB）**，
 占可见显存 **98.06%**；各卡峰值 22685/24263/23843 MiB。结束后 `/health`
 返回 `loads=[0]`、`device_groups=["0,1,2"]`，`/sessions` 为空。
-检查结果与实际进程参数见[最终验收记录](results/three-gpu-validation.json)。
+检查结果与实际进程参数见[最终验收记录](../results/three-gpu-validation.json)。
 
 在服务器项目目录和 SGLang 环境中运行：
 
@@ -350,7 +351,7 @@ ssh -p 46644 -L 8000:127.0.0.1:8000 root@cn-north-b.ssh.damodel.com
 `/mnt/masfiles/autellix/runs/three-gpu-results-20261116.tar.gz`
 
 归档已下载到本地 `outputs/archive/p40/three-gpu/`，逐文件校验通过。大小和 SHA256 见
-[归档记录](results/three-gpu-archive.json)。解压后的 `three-gpu/manifest.json`
+[归档记录](../results/three-gpu-archive.json)。解压后的 `three-gpu/manifest.json`
 列出每个文件的大小与哈希，`traces/` 保存原临时目录中的完整调度记录。
 
 从归档重新生成汇总：

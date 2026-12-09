@@ -2,17 +2,17 @@
 
 [文档导航](README.md) · [项目首页](../README.md)
 
-本文档中的命令均从仓库根目录执行。
+从仓库根目录执行验证命令。安装脚本使用 `requirements/` 的锁文件，`scripts/validate_backend.sh` 用于后端验收，`examples/` 提供回放和接口示例。[安装与首次使用](getting-started.md)
 
 ## 验证
 
-不加载模型的测试：
+先运行 CPU、模拟器、HTTP 和后端逻辑回归。真实 GPU 测试由各用例的环境变量显式开启。
 
 ```bash
-python -m unittest discover -s tests -v
+python -B -m unittest discover -s tests -v
 ```
 
-真实 GPU 测试，在对应后端环境执行：
+使用已有模型在对应后端环境执行 GPU 回归。
 
 ```bash
 AUTELLIX_GPU_BACKEND=vllm AUTELLIX_TEST_MODEL=/absolute/path/to/model \
@@ -49,8 +49,7 @@ SGLang 同样替换后端名称。可用 `AUTELLIX_PYTHON` 指定 Python 路径�
 
 P40 需为 GPU unittest 另外设置 `AUTELLIX_TEST_LEGACY_GPU=1`，并在 HTTP/DAG
 的 `AUTELLIX_ENGINE_ARGS` 中设置 `autellix_legacy_gpu=true`；两处分别控制对应入口。
-当前三卡配置、检查结果和待办见[三卡大模型实验](three-gpu-experiment.md)，
-早期单卡记录见 [P40 验收记录](p40-validation-20261115.md)。
+P40 的三卡配置及早期单卡检查保存在历史实验中。[三卡大模型实验](experiments/three-gpu-experiment.md) · [P40 验收记录](experiments/p40-validation-20261115.md)
 专项运行会复用测试文件；汇总时按独立用例计数。
 
 ## 开发约束与修改流程
@@ -117,7 +116,7 @@ python -B scripts/http_smoke.py --help
 5. 检查 `git diff --check` 和变更文件。模型、PDF、虚拟环境、缓存、`outputs/` 不入库。
 6. 提交时说明改了什么、验证了哪些条件、哪些条件仍未验证；必要时同步接口、配置和后端文档。
 
-文档改动通常只需检查链接、示例语法和对应 CLI，不需要重跑耗时的 GPU 测试。实验输出保存在 `outputs/`。
+文档改动检查文件链接、示例语法和对应 CLI。实验输出保存在 `outputs/`。
 
 ## 后端迁移清单
 
